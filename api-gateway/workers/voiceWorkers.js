@@ -3,13 +3,16 @@ const fs = require("fs");
 const connection = require("../config/redis");
 const prisma = require("../prismaClient");
 const aiService = require("../services/aiService");
+const storageService = require("../services/storageService");
+const { hasUncaughtExceptionCaptureCallback } = require("process");
 
 const QUEUE_NAME = "voice-processing";
 
 const worker = new Worker(
   QUEUE_NAME,
   async (job) => {
-    const { jobId, filePath, originalName, userId } = job.data;
+    const { jobId, s3Key, originalName, userId } = job.data;
+    let localFilePath = null;
     console.log(`[WORKER] Processing job ${jobId} for user ${userId}`);
 
     try {
@@ -19,8 +22,14 @@ const worker = new Worker(
         data: { status: "PROCESSING" },
       });
 
+      // Download audio file from S3
+      localFilePath = await storageService.downloadFile(s3Key);
+
       // IA Service call (that takes time)
-      const aiResult = await aiService.transcribeAudio(filePath, originalName);
+      const aiResult = await aiService.transcribeAudio(
+        localFilePath,
+        originalName,
+      );
 
       // Update status for "COMPLETED" + save result
       await prisma.job.update({
@@ -46,11 +55,11 @@ const worker = new Worker(
       throw error;
     } finally {
       // Clean up temporary files
-      if (fs.existsSync(filePath)) {
+      if (localFilePath && fs.existsSync(localFilePath)) {
         try {
-          fs.unlinkSync(filePath);
-          console.log(`[WORKER] Cleanup file ${filePath}`);
-        } catch (error) {
+          fs.unlinkSync(localFilePath);
+          console.log(`[Worker] Cleanup local file: ${localFilePath}`);
+        } catch (err) {
           console.error("[Worker] Cleanup Error:", err);
         }
       }
@@ -58,8 +67,9 @@ const worker = new Worker(
   },
   {
     connection,
+    concurrency: 10,
     limiter: {
-      max: 50,
+      max: 500,
       duration: 60 * 1000,
     },
   },

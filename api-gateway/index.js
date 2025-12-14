@@ -25,9 +25,11 @@ app.get("/", (req, res) => res.send("API Gateway is running 🚀"));
 app.post("/auth/signup", authController.signup);
 app.post("/auth/login", authController.login);
 app.post("/auth/refresh", authController.refreshToken);
+app.post("/auth/me", authMiddleware, authController.getProfile);
 
 // Polling Routes
 app.get("/jobs/:id", authMiddleware, voiceController.getJobStatus);
+app.get("/jobs", authMiddleware, voiceController.getMyJobs);
 
 // Feature Routes
 app.post(
