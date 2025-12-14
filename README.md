@@ -29,7 +29,7 @@ Ce projet implémente une architecture **Event-Driven** (orientée événements)
     * Orchestre l'appel à l'IA et la mise à jour du statut en base.
 * **AI Engine Service (Python/FastAPI)** :
     * **Perception** : `faster-whisper` (CTranslate2) pour la transcription.
-    * **Cognition** : `Google Gemini 1.5 Flash` pour la structuration.
+    * **Cognition** : `Google Gemini 2.5 Flash` pour la structuration.
 * **Infrastructure** :
     * **Redis** : Gestion de la file d'attente et persistance des jobs.
     * **PostgreSQL/Prisma** : Données relationnelles.
@@ -43,7 +43,7 @@ Ce projet implémente une architecture **Event-Driven** (orientée événements)
 | **Queue** | **Redis / BullMQ** | Traitement asynchrone et résilience (Retries). |
 | **Database** | **PostgreSQL** | Robustesse des transactions (ACID). |
 | **AI Backend** | **Python / FastAPI** | Écosystème ML natif. |
-| **LLM** | **Gemini 1.5 Flash** | Rapidité et coût faible pour le "Structured Output". |
+| **LLM** | **Gemini 2.5 Flash** | Rapidité et coût faible pour le "Structured Output". |
 
 ## 🛠️ Installation & Démarrage
 
