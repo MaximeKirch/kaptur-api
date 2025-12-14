@@ -60,7 +60,7 @@ async def process_audio(file: UploadFile = File(...)):
 
         # 2. Transcription
         segments, _ = whisper_model.transcribe(
-            temp_filename, beam_size=5, language="fr"
+            temp_filename, beam_size=2, language="fr", temperature=0.0
         )
         raw_text = "".join([segment.text for segment in segments]).strip()
         current_date = datetime.now().strftime("%Y-%m-%d")

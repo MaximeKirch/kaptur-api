@@ -1,6 +1,8 @@
 const prisma = require("../prismaClient");
 const billingService = require("../services/billingService");
 const voiceQueue = require("../queues/voiceQueue");
+const storageService = require("../services/storageService");
+const fs = require("fs");
 
 exports.processVoice = async (req, res) => {
   // 1. Validation
@@ -19,6 +21,16 @@ exports.processVoice = async (req, res) => {
       req.file.path,
     );
 
+    console.log(`[UPLOAD] Uploading to S3/MinIO...`);
+
+    const s3Key = await storageService.uploadFile(
+      req.file.path,
+      req.file.originalname,
+    );
+
+    // Suppression immédiate du fichier temporaire
+    fs.unlinkSync(req.file.path);
+
     // 3. Création du Job en Base de Données (PENDING)
     const newJob = await prisma.job.create({
       data: {
@@ -31,7 +43,7 @@ exports.processVoice = async (req, res) => {
     await voiceQueue.add("transcribe", {
       jobId: newJob.id, // Pour que le worker sache quoi mettre à jour
       userId: req.user.userId,
-      filePath: req.file.path, // Le chemin du fichier sur le disque
+      s3Key: s3Key, // Le chemin du fichier sur le S3
       originalName: req.file.originalname,
     });
 
@@ -96,5 +108,30 @@ exports.getJobStatus = async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error fetching job status" });
+  }
+};
+
+exports.getMyJobs = async (req, res) => {
+  try {
+    const jobs = await prisma.job.findMany({
+      where: {
+        userId: req.user.userId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 20,
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        result: true,
+      },
+    });
+
+    res.json(jobs);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching jobs" });
   }
 };

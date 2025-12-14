@@ -3,7 +3,7 @@
 # Configuration
 API_URL="http://localhost:3000/process-voice"
 FILE_PATH="/Users/maxime/Downloads/test_court.m4a" # Mets un fichier LÉGER (< 500ko si possible)
-CONCURRENCY=1000
+CONCURRENCY=500
 BATCH_SIZE=50 # On envoie par vagues de 50 pour épargner ton Mac
 
 # Couleurs

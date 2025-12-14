@@ -16,37 +16,6 @@ enum UserPlan {
   PREMIUM
 }
 
-model User {
-  id            Int                 @id @default(autoincrement())
-  email         String              @unique
-  password      String
-  createdAt     DateTime            @default(now())
-  refreshTokens RefreshToken[]
-  credits       Int                 @default(5) // 5 crédits offerts à l'inscription
-  plan          UserPlan            @default(FREE)
-  transactions  CreditTransaction[] // Historique pour audit
-  jobs          Job[]
-}
-
-model CreditTransaction {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amount      Int
-  description String
-  createdAt   DateTime @default(now())
-}
-
-model RefreshToken {
-  id        String   @id @default(uuid())
-  token     String   @unique
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  revoked   Boolean  @default(false)
-  createdAt DateTime @default(now())
-  expiresAt DateTime
-}
-
 enum JobStatus {
   PENDING
   PROCESSING
@@ -54,19 +23,62 @@ enum JobStatus {
   FAILED
 }
 
+// 1. Modèle USER
+model User {
+  // On change Int @default(autoincrement()) en String @default(uuid())
+  id       String @id @default(uuid())
+  email    String @unique
+  password String
+  credits  Int    @default(5)
+
+  // Relations
+  jobs               Job[]
+  creditTransactions CreditTransaction[]
+  refreshTokens      RefreshToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// 2. Modèle JOB (Clé étrangère)
 model Job {
-  id     String @id @default(uuid())
-  userId Int
+  id String @id @default(uuid())
+
+  // userId devient String pour matcher User.id
+  userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  status JobStatus @default(PENDING)
+  status    JobStatus @default(PENDING)
+  result    Json?
+  error     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
 
-  // Le résultat JSON final de l'IA sera stocké ici
-  result Json?
+// 3. Modèle CreditTransaction (Clé étrangère)
+model CreditTransaction {
+  id String @id @default(uuid())
 
-  // En cas d'erreur, on stocke la raison
-  error String?
+  // userId devient String
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  amount      Int
+  description String
+  createdAt   DateTime @default(now())
+}
+
+// 4. Modèle RefreshToken (Clé étrangère)
+model RefreshToken {
+  id    String @id @default(uuid())
+  token String @unique
+
+  // userId devient String
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  revoked   Boolean  @default(false)
+  expiresAt DateTime
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

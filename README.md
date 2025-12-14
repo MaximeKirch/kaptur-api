@@ -33,6 +33,7 @@ Ce projet implémente une architecture **Event-Driven** (orientée événements)
 * **Infrastructure** :
     * **Redis** : Gestion de la file d'attente et persistance des jobs.
     * **PostgreSQL/Prisma** : Données relationnelles.
+    * **MinIO** : Stockage sécurisé et résilient des fichiers audio.
 
 ## 🚀 Stack Technologique
 
@@ -42,6 +43,7 @@ Ce projet implémente une architecture **Event-Driven** (orientée événements)
 | **Gateway** | **Node.js / Express** | API non-bloquante. |
 | **Queue** | **Redis / BullMQ** | Traitement asynchrone et résilience (Retries). |
 | **Database** | **PostgreSQL** | Robustesse des transactions (ACID). |
+| **Stockage** | **MinIO** | Stockage sécurisé et résilient des fichiers audio. |
 | **AI Backend** | **Python / FastAPI** | Écosystème ML natif. |
 | **LLM** | **Gemini 2.5 Flash** | Rapidité et coût faible pour le "Structured Output". |
 
@@ -125,9 +127,8 @@ Le client doit interroger régulièrement cette route pour obtenir le résultat.
 
 ## 🔮 Roadmap
 
-1.  **Stockage Cloud (S3/MinIO)** : Remplacer le stockage disque local pour permettre le scaling horizontal des workers.
-2.  **App Mobile (React Native)** : Interface client pour l'enregistrement.
-3.  **Emails / Notifications** : Envoi du rapport PDF/Markdown par email via SMTP.
+1.  **App Mobile (React Native)** : Interface client pour l'enregistrement.
+2.  **Emails / Notifications** : Envoi du rapport PDF/Markdown par email via SMTP.
 
 -----
 
