@@ -22,11 +22,14 @@ services:
       - /app/node_modules
     depends_on:
       - ai-engine
+      - db
+      - redis
     environment:
       - AI_SERVICE_URL=${AI_SERVICE_URL}
       - DATABASE_URL=${DATABASE_URL}
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - REDIS_URL=${REDIS_URL}
 
   # Service 3 : Database
   db:
@@ -42,5 +45,16 @@ services:
     ports:
       - "5432:5432" # Optionnel, utile si tu veux inspecter la DB depuis ton PC
 
+  # Service 4 : Redis (Queue && Cache):
+  redis:
+    image: redis:alpine
+    container_name: voice_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
 volumes:
   postgres_data:
+  redis_data:
