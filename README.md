@@ -1,4 +1,4 @@
-# 🎙️ VoiceCommand API - Intelligent Field Reporting
+# 🎙️ Kaptur API - Intelligent Field Reporting
 
 > **Architecture Microservices Asynchrone (Node.js + Python + Redis) pour la structuration automatique de comptes rendus de chantier par IA.**
 
