@@ -1,14 +1,11 @@
-
-
-
 # 🎙️ VoiceCommand API - Intelligent Field Reporting
 
-> **Architecture Microservices hybride (Node.js + Python) pour la structuration automatique de comptes rendus de chantier par IA.**
+> **Architecture Microservices Asynchrone (Node.js + Python + Redis) pour la structuration automatique de comptes rendus de chantier par IA.**
 
-![Status](https://img.shields.io/badge/Status-MVP-orange)
+![Status](https://img.shields.io/badge/Status-Beta-yellow)
 ![Docker](https://img.shields.io/badge/Docker-Enabled-blue)
 ![Tests](https://img.shields.io/badge/Tests-Jest-brightgreen)
-![Stack](https://img.shields.io/badge/Tech-NodeJS%20|%20FastAPI%20|%20Prisma%20|%20Gemini-green)
+![Queue](https://img.shields.io/badge/Queue-Redis%20%2F%20BullMQ-red)
 
 ## 📖 À propos
 
@@ -21,142 +18,116 @@ L'API transforme une note vocale brute et informelle en :
 
 ## 🏗️ Architecture Technique
 
-Ce projet implémente une architecture **Microservices** découplée et robuste.
+Ce projet implémente une architecture **Event-Driven** (orientée événements) pour supporter une forte charge.
 
 * **Gateway Service (Node.js/Express)** :
-    * Authentification JWT (Access + Refresh Tokens avec rotation).
-    * Système de facturation atomique (1 crédit = 1 minute d'audio).
-    * Validation des fichiers et orchestration via Clean Architecture (Controllers/Services).
+    * **Authentification** : JWT (Access + Refresh Tokens avec rotation).
+    * **Billing** : Système de crédits atomique (1 crédit = 1 minute).
+    * **Producer** : Valide la requête et pousse un Job dans la Queue Redis.
+* **Worker Service (Node.js/BullMQ)** :
+    * **Consumer** : Dépile les jobs en arrière-plan avec gestion de la concurrence (Rate Limiting).
+    * Orchestre l'appel à l'IA et la mise à jour du statut en base.
 * **AI Engine Service (Python/FastAPI)** :
-    * **Perception** : `faster-whisper` (implémentation CTranslate2) pour une transcription locale optimisée.
-    * **Cognition** : `Google Gemini 1.5 Flash` pour l'extraction intelligente et le reporting.
-* **Database (PostgreSQL + Prisma)** :
-    * Gestion des utilisateurs, solde de crédits et historique des transactions.
+    * **Perception** : `faster-whisper` (CTranslate2) pour la transcription.
+    * **Cognition** : `Google Gemini 1.5 Flash` pour la structuration.
+* **Infrastructure** :
+    * **Redis** : Gestion de la file d'attente et persistance des jobs.
+    * **PostgreSQL/Prisma** : Données relationnelles.
 
 ## 🚀 Stack Technologique
 
 | Composant | Technologie | Justification |
 | :--- | :--- | :--- |
-| **Orchestration** | **Docker Compose** | Environnement iso-prod, réplicable en une commande. |
-| **Gateway** | **Node.js / Express** | Gestion I/O non bloquante, écosystème riche. |
-| **Database** | **PostgreSQL / Prisma** | Robustesse des données relationnelles et transactions ACID (Billing). |
-| **Testing** | **Jest** | Tests unitaires isolés (Mocking des dépendances système). |
-| **AI Backend** | **Python / FastAPI** | Standard de l'industrie pour le ML/AI. |
-| **LLM** | **Gemini 1.5 Flash** | Fenêtre de contexte large, rapide et économique. |
+| **Orchestration** | **Docker Compose** | Environnement iso-prod. |
+| **Gateway** | **Node.js / Express** | API non-bloquante. |
+| **Queue** | **Redis / BullMQ** | Traitement asynchrone et résilience (Retries). |
+| **Database** | **PostgreSQL** | Robustesse des transactions (ACID). |
+| **AI Backend** | **Python / FastAPI** | Écosystème ML natif. |
+| **LLM** | **Gemini 1.5 Flash** | Rapidité et coût faible pour le "Structured Output". |
 
 ## 🛠️ Installation & Démarrage
 
-**Prérequis :** Docker & Docker Compose installés, une clé API Google AI Studio.
+**Prérequis :** Docker & Docker Compose.
 
-### 1. Cloner le projet
+### 1. Configuration
 ```bash
 git clone [https://github.com/votre-user/voice-command-api.git](https://github.com/votre-user/voice-command-api.git)
 cd voice-command-api
+cp .env.example .env
+# Remplissez les variables (GOOGLE_API_KEY, etc.)
 ````
 
-### 2\. Configuration des variables d'environnement
-
-Dupliquez le fichier d'exemple :
-
-```bash
-cp .env.example .env
-```
-
-Remplissez les variables (notamment `GOOGLE_API_KEY`) :
-
-```env
-GOOGLE_API_KEY=votre_cle_api_ici
-AI_SERVICE_URL=http://voice_ai_engine:8000
-DATABASE_URL="postgresql://voice_user:voice_password@db:5432/voice_db?schema=public"
-JWT_ACCESS_SECRET=super_secret_access
-JWT_REFRESH_SECRET=super_secret_refresh
-```
-
-### 3\. Lancer l'architecture
+### 2\. Lancement
 
 ```bash
 docker compose up --build
 ```
 
-*L'initialisation de la base de données (Migrations Prisma) se fait automatiquement via le Dockerfile ou manuellement si nécessaire.*
-
-## 🧪 Tests Unitaires
-
-Le service de facturation (Billing) est couvert par des tests unitaires pour garantir qu'aucun crédit n'est débité par erreur.
-
-```bash
-docker compose exec api-gateway npm test
-```
-
 ## 🔌 Utilisation de l'API
 
-L'API Gateway écoute sur le port `3000`.
+L'API fonctionne en mode **Asynchrone**.
 
-### 1\. Authentification (Login)
-
-Récupérez un token JWT pour interagir avec l'API.
-**POST** `/auth/login`
-
-### 2\. Traitement Audio (Protégé)
+### 1\. Soumission (Upload)
 
 **POST** `/process-voice`
-*Header:* `Authorization: Bearer <votre_token>`
+*Header:* `Authorization: Bearer <token>`
 
 | Paramètre | Type | Description |
 | :--- | :--- | :--- |
-| `audio` | File (Form-Data) | Le fichier audio (.mp3, .wav, .m4a) |
+| `audio` | File | Fichier audio (.mp3, .m4a) |
 
-### Exemple de Réponse (JSON)
+**Réponse (Immédiate - 202 Accepted) :**
 
 ```json
 {
   "success": true,
-  "data": {
-    "raw_transcription": "Le mur porteur est fissuré...",
-    "structured_report": {
-      "project_name": "Rénovation Rue de la République",
-      "date": "Vendredi 12 Décembre 2025",
-      "trades": [...],
-      "formatted_report": "**Compte Rendu de Chantier**\n\nBonjour..."
-    },
-    "usage": {
-      "prompt_tokens": 293,
-      "output_tokens": 611,
-      "total_tokens": 904
-    }
-  },
-  "billing": {
-    "cost": 1,
-    "remaining_credits": 49
-  }
+  "message": "Job accepted for processing",
+  "jobId": "123e4567-e89b-12d3-a456-426614174000",
+  "status": "PENDING",
+  "billing": { "cost": 1, "remaining_credits": 49 }
 }
 ```
 
-*Note : Le coût est calculé sur la durée de l'audio (1 crédit par minute entamée).*
+### 2\. Suivi (Polling)
+
+Le client doit interroger régulièrement cette route pour obtenir le résultat.
+
+**GET** `/jobs/:jobId`
+
+**Réponse (Une fois terminé) :**
+
+```json
+{
+  "jobId": "123e4567...",
+  "status": "COMPLETED",
+  "result": {
+    "raw_transcription": "Le mur est fissuré...",
+    "structured_report": { ... },
+    "usage": { "total_tokens": 904 }
+  },
+  "createdAt": "2025-12-14T10:00:00Z"
+}
+```
 
 ## 📂 Structure du Projet
 
 ```text
 .
-├── docker-compose.yml       # Orchestration
-├── api-gateway/             # Service Node.js (Gateway)
-│   ├── controllers/         # Logique d'orchestration (VoiceController)
-│   ├── services/            # Logique Métier (Billing, AI Wrapper)
-│   ├── auth/                # Authentification (JWT)
-│   ├── middleware/          # Protection des routes
-│   ├── tests/               # Tests Unitaires (Jest)
-│   ├── prisma/              # Schéma DB & Migrations
-│   └── index.js             # Point d'entrée & Routing
-└── ai-engine/               # Service Python (AI)
-    ├── main.py              # Pipeline Whisper + Gemini
-    └── Dockerfile           # Environnement Python optimisé
+├── docker-compose.yml       # Services: Node, Python, Redis, Postgres
+├── api-gateway/             # API & Worker
+│   ├── controllers/         # Logique HTTP
+│   ├── workers/             # Logique Background (BullMQ)
+│   ├── queues/              # Config Redis
+│   ├── services/            # Billing & AI Wrapper
+│   └── prisma/              # Schema DB
+└── ai-engine/               # Service Python (IA)
 ```
 
 ## 🔮 Roadmap
 
-1.  **Queue Asynchrone (Redis/BullMQ)** : Découpler la réception de la requête du traitement IA pour supporter la charge.
-2.  **Stockage Cloud (S3/MinIO)** : Remplacer le stockage disque local.
-3.  **App Mobile (React Native)** : Interface client pour l'enregistrement et la consultation.
+1.  **Stockage Cloud (S3/MinIO)** : Remplacer le stockage disque local pour permettre le scaling horizontal des workers.
+2.  **App Mobile (React Native)** : Interface client pour l'enregistrement.
+3.  **Emails / Notifications** : Envoi du rapport PDF/Markdown par email via SMTP.
 
 -----
 

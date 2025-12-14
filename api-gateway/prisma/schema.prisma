@@ -25,6 +25,7 @@ model User {
   credits       Int                 @default(5) // 5 crédits offerts à l'inscription
   plan          UserPlan            @default(FREE)
   transactions  CreditTransaction[] // Historique pour audit
+  jobs          Job[]
 }
 
 model CreditTransaction {
@@ -44,4 +45,28 @@ model RefreshToken {
   revoked   Boolean  @default(false)
   createdAt DateTime @default(now())
   expiresAt DateTime
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model Job {
+  id     String @id @default(uuid())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  status JobStatus @default(PENDING)
+
+  // Le résultat JSON final de l'IA sera stocké ici
+  result Json?
+
+  // En cas d'erreur, on stocke la raison
+  error String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

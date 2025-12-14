@@ -11,6 +11,7 @@ const authMiddleware = require("./middleware/auth");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const upload = multer({ dest: "uploads/" });
+require("./workers/voiceWorkers");
 
 // Middlewares globaux
 app.use(express.json());
@@ -24,6 +25,9 @@ app.get("/", (req, res) => res.send("API Gateway is running 🚀"));
 app.post("/auth/signup", authController.signup);
 app.post("/auth/login", authController.login);
 app.post("/auth/refresh", authController.refreshToken);
+
+// Polling Routes
+app.get("/jobs/:id", authMiddleware, voiceController.getJobStatus);
 
 // Feature Routes
 app.post(

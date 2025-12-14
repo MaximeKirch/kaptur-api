@@ -1,68 +1,100 @@
-const fs = require("fs");
+const prisma = require("../prismaClient");
 const billingService = require("../services/billingService");
-const aiService = require("../services/aiService");
+const voiceQueue = require("../queues/voiceQueue");
 
 exports.processVoice = async (req, res) => {
-  // 1. Validation de l'entrée
+  // 1. Validation
   if (!req.file) {
     return res.status(400).json({ message: "No audio file provided" });
   }
 
   try {
     console.log(
-      `[Job Start] User ${req.user.userId} processing ${req.file.originalname}`,
+      `[Request] User ${req.user.userId} uploaded ${req.file.originalname}`,
     );
 
-    // 2. Facturation (Fail-Fast)
+    // 2. Facturation (On garde ça synchrone pour refuser tout de suite si pas de sous)
     const billingResult = await billingService.chargeUser(
       req.user.userId,
       req.file.path,
     );
 
-    console.log(`[Billing] OK. Cost: ${billingResult.cost}`);
+    // 3. Création du Job en Base de Données (PENDING)
+    const newJob = await prisma.job.create({
+      data: {
+        userId: req.user.userId,
+        status: "PENDING",
+      },
+    });
 
-    // 3. Appel au Service IA
-    const aiData = await aiService.transcribeAudio(
-      req.file.path,
-      req.file.originalname,
-    );
+    // 4. Ajout à la Queue Redis (Asynchrone)
+    await voiceQueue.add("transcribe", {
+      jobId: newJob.id, // Pour que le worker sache quoi mettre à jour
+      userId: req.user.userId,
+      filePath: req.file.path, // Le chemin du fichier sur le disque
+      originalName: req.file.originalname,
+    });
 
-    // 4. Réponse
-    return res.json({
+    console.log(`[Queued] Job ${newJob.id} added to Redis.`);
+
+    // 5. Réponse Immédiate (202 Accepted)
+    return res.status(202).json({
       success: true,
-      data: aiData,
-      usage: aiData.usage,
+      message: "Job accepted for processing",
+      jobId: newJob.id, // Le client utilisera cet ID pour poller le résultat
       billing: {
         cost: billingResult.cost,
         remaining_credits: billingResult.newBalance,
       },
     });
   } catch (error) {
-    console.error("[Process Error]", error.message);
+    console.error("[Controller Error]", error.message);
 
-    // Gestion des erreurs spécifiques
+    // Si erreur de facturation
     if (error.code === "INSUFFICIENT_FUNDS") {
+      // On supprime le fichier car le worker ne passera jamais
+      const fs = require("fs");
+      if (req.file && fs.existsSync(req.file.path))
+        fs.unlinkSync(req.file.path);
+
       return res.status(402).json({
         error: "Payment Required",
         message: error.message,
-        details: { cost: error.required, balance: error.balance },
       });
     }
 
-    return res.status(500).json({
-      error: "Processing failed",
-      details: error.message,
+    return res
+      .status(500)
+      .json({ error: "Internal Error", details: error.message });
+  }
+};
+
+// --- POLLING ---
+exports.getJobStatus = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const job = await prisma.job.findUnique({
+      where: { id: id },
     });
-  } finally {
-    // 5. Nettoyage (Cleanup)
-    // On nettoie TOUJOURS, succès ou échec.
-    if (req.file && fs.existsSync(req.file.path)) {
-      try {
-        fs.unlinkSync(req.file.path);
-        console.log(`[Cleanup] Deleted ${req.file.path}`);
-      } catch (err) {
-        console.error("[Cleanup Error]", err);
-      }
+
+    if (!job) return res.status(404).json({ message: "Job not found" });
+
+    // Sécurité : On vérifie que le job appartient bien à l'utilisateur connecté
+    if (job.userId !== req.user.userId) {
+      return res.status(403).json({ message: "Unauthorized" });
     }
+
+    // Réponse standardisée
+    res.json({
+      jobId: job.id,
+      status: job.status, // PENDING, PROCESSING, COMPLETED, FAILED
+      result: job.result, // null si pas fini, JSON si fini
+      error: job.error,
+      createdAt: job.createdAt,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching job status" });
   }
 };
