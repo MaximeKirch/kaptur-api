@@ -10,6 +10,9 @@ exports.processVoice = async (req, res) => {
     return res.status(400).json({ message: "No audio file provided" });
   }
 
+  let hasCharged = false;
+  let COST = 1;
+
   try {
     console.log(
       `[Request] User ${req.user.userId} uploaded ${req.file.originalname}`,
@@ -20,6 +23,9 @@ exports.processVoice = async (req, res) => {
       req.user.userId,
       req.file.path,
     );
+
+    hasCharged = true;
+    COST = billingResult.cost;
 
     console.log(`[UPLOAD] Uploading to S3/MinIO...`);
 
@@ -45,10 +51,11 @@ exports.processVoice = async (req, res) => {
       userId: req.user.userId,
       s3Key: s3Key, // Le chemin du fichier sur le S3
       originalName: req.file.originalname,
+      userCost: billingResult.cost,
     });
 
     console.log(`[Queued] Job ${newJob.id} added to Redis.`);
-
+    
     // 5. Réponse Immédiate (202 Accepted)
     return res.status(202).json({
       success: true,
@@ -61,6 +68,18 @@ exports.processVoice = async (req, res) => {
     });
   } catch (error) {
     console.error("[Controller Error]", error.message);
+    // --- REMBOURSEMENT D'URGENCE ---
+    if (hasCharged) {
+      console.warn(
+        `[Controller] Rolling back charge for user ${req.user.userId}`,
+      );
+      // On rembourse silencieusement
+      await billingService.refundUser(
+        req.user.userId,
+        COST,
+        "System Error during upload",
+      );
+    }
 
     // Si erreur de facturation
     if (error.code === "INSUFFICIENT_FUNDS") {

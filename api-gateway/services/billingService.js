@@ -77,4 +77,27 @@ const chargeUser = async (userId, audioFilePath) => {
   }
 };
 
-module.exports = { chargeUser };
+const refundUser = async (userId, amount, reason) => {
+  return await prisma.$transaction(async (tx) => {
+    // 1. Rembourser
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: { credits: { increment: amount } },
+    });
+
+    // 2. Tracer la transaction (Positif cette fois)
+    await tx.creditTransaction.create({
+      data: {
+        userId: userId,
+        amount: amount, // Positif
+        description: `REFUND: ${reason}`,
+      },
+    });
+
+    console.log(
+      `[BILLING] Refunded ${amount} credits to user ${userId}. New balance: ${updatedUser.credits}`,
+    );
+    return updatedUser.credits;
+  });
+};
+module.exports = { chargeUser, refundUser };

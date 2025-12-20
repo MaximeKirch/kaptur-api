@@ -1,9 +1,10 @@
-const { Worker } = require("bullmq");
+const { Worker, UnrecoverableError } = require("bullmq");
 const fs = require("fs");
 const connection = require("../config/redis");
 const prisma = require("../prismaClient");
 const aiService = require("../services/aiService");
 const storageService = require("../services/storageService");
+const billingService = require("../services/billingService");
 const { Expo } = require("expo-server-sdk");
 const { hasUncaughtExceptionCaptureCallback } = require("process");
 const expo = new Expo();
@@ -13,7 +14,7 @@ const QUEUE_NAME = "voice-processing";
 const worker = new Worker(
   QUEUE_NAME,
   async (job) => {
-    const { jobId, s3Key, originalName, userId } = job.data;
+    const { jobId, s3Key, originalName, userId, userCost } = job.data;
     let localFilePath = null;
     console.log(`[WORKER] Processing job ${jobId} for user ${userId}`);
 
@@ -73,12 +74,35 @@ const worker = new Worker(
         `[WORKER] Error processing job ${jobId} for user ${userId} ❌:`,
         error,
       );
-      await prisma.job.update({
-        where: { id: jobId },
-        data: { status: "FAILED", error: error.message },
-      });
 
-      throw error;
+      // --- SAUVETAGE BILLING ---
+      try {
+        // On considère que chaque job coûte 1 crédit pour l'instant (ou récupère le coût stocké dans le job data)
+        const REFUND_AMOUNT = userCost || 1;
+
+        console.log(
+          `[WORKER] Initiating refund for user ${job.data.userId}...`,
+        );
+
+        await billingService.refundUser(
+          job.data.userId,
+          REFUND_AMOUNT,
+          `Job Failed: ${error.message.substring(0, 50)}`,
+        );
+
+        // On met à jour le job en FAILED avec un message pour l'utilisateur
+        await prisma.job.update({
+          where: { id: job.data.jobId },
+          data: {
+            status: "FAILED",
+            error: "Erreur technique. Crédits remboursés.",
+          },
+        });
+      } catch (refundError) {
+        // Le pire scénario : L'IA plante ET la base de données plante.
+        console.error("CRITICAL: Failed to refund user!", refundError);
+      }
+      throw new UnrecoverableError(error.message);
     } finally {
       // Clean up temporary files
       if (localFilePath && fs.existsSync(localFilePath)) {
