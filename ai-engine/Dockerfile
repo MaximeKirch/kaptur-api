@@ -1,8 +1,8 @@
 FROM python:3.10-slim
 
-# INSTALLATION DES DÉPENDANCES SYSTÈME CRITIQUES
-# libgomp1 : Nécessaire pour faster-whisper (CTranslate2)
-# ffmpeg : Nécessaire pour traiter l'audio
+# 1. INDISPENSABLE POUR VOIR LES LOGS EN TEMPS RÉEL
+ENV PYTHONUNBUFFERED=1
+
 RUN apt-get update && apt-get install -y \
     libgomp1 \
     ffmpeg \
@@ -10,13 +10,10 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /app
 
-# Copie et installation des dépendances Python
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copie du code
 COPY . .
 
-# IMPORTANT : Le chargement du modèle peut prendre du temps au premier lancement.
-# On augmente le timeout des workers si nécessaire, mais ici on lance juste uvicorn.
+# On garde la commande telle quelle
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

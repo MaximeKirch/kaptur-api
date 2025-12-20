@@ -4,7 +4,9 @@ const connection = require("../config/redis");
 const prisma = require("../prismaClient");
 const aiService = require("../services/aiService");
 const storageService = require("../services/storageService");
+const { Expo } = require("expo-server-sdk");
 const { hasUncaughtExceptionCaptureCallback } = require("process");
+const expo = new Expo();
 
 const QUEUE_NAME = "voice-processing";
 
@@ -41,6 +43,30 @@ const worker = new Worker(
       });
 
       console.log(`[WORKER] Job ${jobId} completed for user ${userId} ✅`);
+
+      const user = await prisma.user.findUnique({
+        where: { id: job.data.userId },
+        select: { pushToken: true },
+      });
+
+      if (user && user.pushToken && Expo.isExpoPushToken(user.pushToken)) {
+        const messages = [];
+
+        messages.push({
+          to: user.pushToken,
+          sound: "default",
+          title: "Analyse terminée ! ✅",
+          body: `Votre rapport est prêt.`,
+          data: { jobId: job.data.jobId }, // IMPORTANT : On passe l'ID pour la redirection
+        });
+
+        try {
+          await expo.sendPushNotificationsAsync(messages);
+          console.log("Notification sent to user", job.data.userId);
+        } catch (error) {
+          console.error("Error sending notification", error);
+        }
+      }
       return aiResult;
     } catch (error) {
       console.error(
