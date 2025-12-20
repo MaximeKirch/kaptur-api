@@ -64,7 +64,7 @@ exports.signup = async (req, res) => {
       auth: {
         ...tokens, // Renvoie accessToken, refreshToken, expiresAt
       },
-      user: { id: newUser.id, email: newUser.email },
+      user: { id: newUser.id, email: newUser.email, credits: user.credits },
     });
   } catch (error) {
     console.error("Signup Error:", error);
@@ -90,7 +90,7 @@ exports.login = async (req, res) => {
       auth: {
         ...tokens,
       },
-      user: { id: user.id, email: user.email },
+      user: { id: user.id, email: user.email, credits: user.credits },
     });
   } catch (error) {
     console.error("Login Error:", error);
@@ -165,5 +165,23 @@ exports.getProfile = async (req, res) => {
     res.json(user);
   } catch (error) {
     res.status(500).json({ message: "Error fetching profile" });
+  }
+};
+
+// userController.js (Backend)
+exports.savePushToken = async (req, res) => {
+  const { token } = req.body;
+
+  if (!token) return res.status(400).json({ message: "Token required" });
+
+  try {
+    await prisma.user.update({
+      where: { id: req.user.userId },
+      data: { pushToken: token },
+    });
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error saving token", error);
+    res.status(500).json({ message: "Server error" });
   }
 };

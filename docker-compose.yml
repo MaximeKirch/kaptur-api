@@ -4,7 +4,7 @@ services:
     build: ./ai-engine
     # container_name: voice_ai_engine
     ports:
-      - "8000"
+      - "8000:8000"
     volumes:
       - ./ai-engine:/app
     environment:
@@ -14,7 +14,7 @@ services:
   # Service 2 : API Gateway (Node)
   api-gateway:
     build: ./api-gateway
-    container_name: voice_api_gateway
+    #container_name: voice_api_gateway
     ports:
       - "3000:3000"
     volumes:
@@ -39,7 +39,7 @@ services:
   # Service 3 : Database
   db:
     image: postgres:15-alpine
-    container_name: voice_db
+    #container_name: voice_db
     restart: always
     environment:
       POSTGRES_USER: voice_user
@@ -53,7 +53,7 @@ services:
   # Service 4 : Redis (Queue && Cache):
   redis:
     image: redis:alpine
-    container_name: voice_redis
+    #container_name: voice_redis
     ports:
       - "6379:6379"
     volumes:
@@ -63,7 +63,7 @@ services:
   # Service 5 : Object storage (S3 compatible):
   minio:
     image: minio/minio
-    container_name: voice_minio
+    #container_name: voice_minio
     ports:
       - "9000:9000" # API S3
       - "9001:9001" # Console UI

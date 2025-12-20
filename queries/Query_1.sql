@@ -1,0 +1,1 @@
+ALTER TABLE User ADD COLUMN credits INTEGER DEFAULT 3; -- On commence avec 3

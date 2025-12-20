@@ -128,7 +128,6 @@ Le client doit interroger régulièrement cette route pour obtenir le résultat.
 ## 🔮 Roadmap
 
 1.  **App Mobile (React Native)** : Interface client pour l'enregistrement.
-2.  **Emails / Notifications** : Envoi du rapport PDF/Markdown par email via SMTP.
 
 -----
 
