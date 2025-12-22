@@ -83,9 +83,18 @@ module.exports = {
    */
   deleteFile: async (key) => {
     try {
-      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
-    } catch (err) {
-      console.error("[Storage] Delete Error:", err);
+      const command = new DeleteObjectCommand({
+        Bucket: process.env.S3_BUCKET_NAME,
+        Key: key,
+      });
+
+      await s3.send(command);
+      console.log(`[STORAGE] Deleted file from S3: ${key}`);
+      return true;
+    } catch (error) {
+      console.error(`[STORAGE] Error deleting file ${key}:`, error);
+      // On ne throw pas l'erreur ici pour ne pas faire échouer le job entier juste pour du nettoyage
+      return false;
     }
   },
 };

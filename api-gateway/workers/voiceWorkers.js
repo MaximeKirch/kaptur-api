@@ -45,6 +45,8 @@ const worker = new Worker(
 
       console.log(`[WORKER] Job ${jobId} completed for user ${userId} ✅`);
 
+      await storageService.deleteFile(s3Key);
+
       const user = await prisma.user.findUnique({
         where: { id: job.data.userId },
         select: { pushToken: true },
@@ -58,7 +60,7 @@ const worker = new Worker(
           sound: "default",
           title: "Analyse terminée ! ✅",
           body: `Votre rapport est prêt.`,
-          data: { jobId: job.data.jobId }, // IMPORTANT : On passe l'ID pour la redirection
+          data: { jobId: job.data.jobId },
         });
 
         try {
@@ -68,6 +70,7 @@ const worker = new Worker(
           console.error("Error sending notification", error);
         }
       }
+
       return aiResult;
     } catch (error) {
       console.error(
@@ -98,6 +101,8 @@ const worker = new Worker(
             error: "Erreur technique. Crédits remboursés.",
           },
         });
+
+        await storageService.deleteFile(s3Key);
       } catch (refundError) {
         // Le pire scénario : L'IA plante ET la base de données plante.
         console.error("CRITICAL: Failed to refund user!", refundError);
