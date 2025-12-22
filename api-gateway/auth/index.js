@@ -53,6 +53,7 @@ exports.signup = async (req, res) => {
     if (existingUser) return res.status(409).json({ message: "User exists" });
 
     const hashedPassword = await bcrypt.hash(password, 10);
+
     const newUser = await prisma.user.create({
       data: { email, password: hashedPassword },
     });
@@ -62,9 +63,13 @@ exports.signup = async (req, res) => {
     return res.status(201).json({
       message: "User created",
       auth: {
-        ...tokens, // Renvoie accessToken, refreshToken, expiresAt
+        ...tokens,
       },
-      user: { id: newUser.id, email: newUser.email, credits: user.credits },
+      user: {
+        id: newUser.id,
+        email: newUser.email,
+        credits: newUser.credits,
+      },
     });
   } catch (error) {
     console.error("Signup Error:", error);
@@ -168,7 +173,6 @@ exports.getProfile = async (req, res) => {
   }
 };
 
-// userController.js (Backend)
 exports.savePushToken = async (req, res) => {
   const { token } = req.body;
 
@@ -182,6 +186,18 @@ exports.savePushToken = async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     console.error("Error saving token", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteProfile = async (req, res) => {
+  try {
+    await prisma.user.delete({
+      where: { id: req.user.userId },
+    });
+    res.json({ success: true, message: "Compte supprimé définitivement." });
+  } catch (error) {
+    console.error("Error deleting profile", error);
     res.status(500).json({ message: "Server error" });
   }
 };

@@ -26,6 +26,7 @@ app.post("/auth/signup", authController.signup);
 app.post("/auth/login", authController.login);
 app.post("/auth/refresh", authController.refreshToken);
 app.get("/auth/me", authMiddleware, authController.getProfile);
+app.delete("/auth/delete-me", authMiddleware, authController.deleteProfile);
 
 // Polling Routes
 app.get("/jobs/:id", authMiddleware, voiceController.getJobStatus);
