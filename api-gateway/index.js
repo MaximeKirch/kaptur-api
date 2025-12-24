@@ -6,6 +6,9 @@ const multer = require("multer");
 const authController = require("./auth/index");
 const voiceController = require("./controllers/voiceController");
 const authMiddleware = require("./middleware/auth");
+const jobController = require("./controllers/jobController");
+const paymentController = require("./controllers/paymentController");
+const webhookController = require("./controllers/webhookController");
 
 // Configuration
 const app = express();
@@ -42,6 +45,15 @@ app.post(
 
 // Save Push Token
 app.post("/users/push-token", authMiddleware, authController.savePushToken);
+
+// Payment Routes
+app.post("/payments/add-credits", authMiddleware, paymentController.addCredits);
+
+// Webhook RevenuCat
+app.post("/webhooks/revenuecat", webhookController.handleRevenueCatWebhook);
+
+// Job Routes
+app.patch("/jobs/:id", authMiddleware, jobController.updateJobReport);
 
 // Start Server
 app.listen(PORT, () => {
