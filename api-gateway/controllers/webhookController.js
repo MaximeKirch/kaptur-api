@@ -18,19 +18,20 @@ exports.handleRevenueCatWebhook = async (req, res) => {
     // On ne s'intéresse qu'aux achats (pas aux renouvellements d'abo car tu vends des crédits)
     // L'event type pour un achat unique est souvent 'NON_RENEWING_PURCHASE'
     if (!event || event.type !== "NON_RENEWING_PURCHASE") {
-      // On répond 200 pour que RevenueCat arrête d'essayer, même si on ne traite pas l'event
       return res.status(200).send("Ignored event type");
     }
 
     // 2. Extraction des infos
-    const userId = event.app_user_id; // C'est l'ID qu'on a envoyé via Purchases.logIn()
+    const userId = event.app_user_id;
     const productId = event.product_id;
 
     console.log(`💰 Achat reçu pour User ${userId} - Produit: ${productId}`);
 
     // 3. Déterminer le montant
     let creditsToAdd = 0;
-    if (productId.includes("10_credits")) creditsToAdd = 10;
+    if (productId.includes("05_credits")) creditsToAdd = 5;
+    else if (productId.includes("10_credits")) creditsToAdd = 10;
+    else if (productId.includes("20_credits")) creditsToAdd = 20;
     else if (productId.includes("50_credits")) creditsToAdd = 50;
 
     if (creditsToAdd > 0) {
