@@ -65,6 +65,7 @@ services:
   # Service 6 : Job d'initialisation
   createbuckets:
     image: minio/mc
+    restart: no
     depends_on:
       - minio
     entrypoint:
