@@ -11,7 +11,6 @@ services:
   # Service 2 : API Gateway (Node)
   api-gateway:
     build: ./api-gateway
-    # SUPPRIMÉ : volume ./api-gateway:/app
     ports:
       - "3000:3000"
     depends_on:
