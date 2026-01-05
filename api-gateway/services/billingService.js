@@ -3,27 +3,19 @@ const prisma = require("../prismaClient");
 
 /**
  * Récupère la durée audio via la commande système ffprobe.
- * Utilise child_process.exec (Callback style) pour faciliter le mocking.
  */
 const getAudioDuration = (filePath) => {
   return new Promise((resolve, reject) => {
-    // Commande pour récupérer juste la durée en secondes
     const command = `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${filePath}"`;
 
-    // On utilise exec avec un callback standard (err, stdout, stderr)
     exec(command, (error, stdout, stderr) => {
       if (error) {
-        // En cas d'erreur système (ex: fichier introuvable)
         return reject(error);
       }
-
-      // Nettoyage et parsing du résultat
       const duration = parseFloat(stdout.trim());
-
       if (isNaN(duration)) {
         return reject(new Error("Invalid duration parsed from ffprobe"));
       }
-
       resolve(duration);
     });
   });
@@ -31,11 +23,27 @@ const getAudioDuration = (filePath) => {
 
 const chargeUser = async (userId, audioFilePath) => {
   try {
-    // 1. Calculer la durée réelle
+    // 1. On récupère la durée pour la sécurité et les stats
     const durationInSeconds = await getAudioDuration(audioFilePath);
 
-    // 2. Règle métier : 1 crédit par tranche de 60 secondes entamée
-    const cost = Math.max(1, Math.ceil(durationInSeconds / 60));
+    // --- MISE À JOUR STRATÉGIQUE ---
+
+    // A. Sécurité : Plafond technique à 15 minutes (900s)
+    // Cela protège ta marge et la stabilité du LLM.
+    const MAX_DURATION_SECONDS = 900;
+
+    if (durationInSeconds > MAX_DURATION_SECONDS) {
+      const error = new Error(
+        "L'enregistrement dépasse la limite de 15 minutes.",
+      );
+      error.code = "AUDIO_TOO_LONG";
+      throw error;
+    }
+
+    // B. Nouvelle Règle : 1 Rapport = 1 Crédit (Flat Fee)
+    const cost = 1;
+
+    // -------------------------------
 
     // 3. Transaction Atomique
     return await prisma.$transaction(async (tx) => {
@@ -44,7 +52,7 @@ const chargeUser = async (userId, audioFilePath) => {
       if (!user) throw new Error("User not found");
 
       if (user.credits < cost) {
-        const error = new Error("Insufficient credits");
+        const error = new Error("Crédits insuffisants");
         error.code = "INSUFFICIENT_FUNDS";
         error.required = cost;
         error.balance = user.credits;
@@ -60,7 +68,7 @@ const chargeUser = async (userId, audioFilePath) => {
         data: {
           userId: userId,
           amount: -cost,
-          description: `Analysis: ${Math.round(durationInSeconds)}s audio`,
+          description: `Analysis: Flat Fee (Audio duration: ${Math.round(durationInSeconds)}s)`,
         },
       });
 
@@ -72,24 +80,21 @@ const chargeUser = async (userId, audioFilePath) => {
       };
     });
   } catch (error) {
-    // On relance l'erreur pour qu'elle soit gérée par le contrôleur
     throw error;
   }
 };
 
 const refundUser = async (userId, amount, reason) => {
   return await prisma.$transaction(async (tx) => {
-    // 1. Rembourser
     const updatedUser = await tx.user.update({
       where: { id: userId },
       data: { credits: { increment: amount } },
     });
 
-    // 2. Tracer la transaction (Positif cette fois)
     await tx.creditTransaction.create({
       data: {
         userId: userId,
-        amount: amount, // Positif
+        amount: amount,
         description: `REFUND: ${reason}`,
       },
     });
@@ -100,4 +105,5 @@ const refundUser = async (userId, amount, reason) => {
     return updatedUser.credits;
   });
 };
+
 module.exports = { chargeUser, refundUser };
