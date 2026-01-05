@@ -3,8 +3,6 @@ services:
   ai-engine:
     build: ./ai-engine
     # container_name: voice_ai_engine
-    ports:
-      - "8000:8000"
     volumes:
       - ./ai-engine:/app
     environment:
