@@ -1,22 +1,8 @@
-FROM node:18-alpine
-
+FROM node:20-alpine
 WORKDIR /app
-
-RUN apk add --no-cache openssl
-RUN apk add --no-cache openssl ffmpeg
-
 COPY package*.json ./
-
 RUN npm install
-
-# Copie du dossier prisma
-COPY prisma ./prisma
-
-# Génération du client
-RUN npx prisma generate
-
 COPY . .
-
+RUN npx prisma generate # Crucial pour que Prisma fonctionne
 EXPOSE 3000
-# On génère le client PUIS on lance le serveur
-CMD ["/bin/sh", "-c", "npx prisma generate && node index.js"]
+CMD ["npm", "start"]
