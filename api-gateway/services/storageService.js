@@ -8,19 +8,23 @@ const fs = require("fs");
 const path = require("path");
 const { Readable } = require("stream");
 
-// Configuration du client S3 pour MinIO
-const s3 = new S3Client({
+// 1. On prépare l'objet de config d'abord
+const s3Config = {
   region: process.env.S3_REGION || "eu-west-3",
   credentials: {
     accessKeyId: process.env.S3_ACCESS_KEY,
     secretAccessKey: process.env.S3_SECRET_KEY,
   },
-});
+};
 
+// 2. On ajoute MinIO si nécessaire
 if (process.env.S3_ENDPOINT) {
   s3Config.endpoint = process.env.S3_ENDPOINT;
-  s3Config.forcePathStyle = true; // Requis pour MinIO
+  s3Config.forcePathStyle = true;
 }
+
+// 3. On crée le client avec la config complète
+const s3 = new S3Client(s3Config);
 
 const BUCKET = process.env.S3_BUCKET_NAME;
 
