@@ -23,6 +23,7 @@ Thumbs.db
 
 # --- DOCKER ---
 docker-data/
+docker-compose.override.yml
 
 # --- APP SPECIFIC ---
 # On ignore les fichiers mp3 de test

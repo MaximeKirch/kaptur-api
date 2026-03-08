@@ -9,7 +9,7 @@
 
 ## 📖 À propos
 
-**VoiceCommand** résout un problème critique pour les travailleurs de terrain (Architectes, BTP) : la lourdeur administrative des rapports.
+**Kaptur** résout un problème critique pour les travailleurs de terrain (Architectes, BTP) : la lourdeur administrative des rapports.
 
 L'API transforme une note vocale brute et informelle en :
 1.  **Données structurées (JSON)** : Pour l'intégration automatique dans les ERP.
@@ -29,7 +29,7 @@ Ce projet implémente une architecture **Event-Driven** (orientée événements)
     * Orchestre l'appel à l'IA et la mise à jour du statut en base.
 * **AI Engine Service (Python/FastAPI)** :
     * **Perception** : `faster-whisper` (CTranslate2) pour la transcription.
-    * **Cognition** : `Google Gemini 2.5 Flash` pour la structuration.
+    * **Cognition** : `Google Gemini 3.5 Flash` pour la structuration.
 * **Infrastructure** :
     * **Redis** : Gestion de la file d'attente et persistance des jobs.
     * **PostgreSQL/Prisma** : Données relationnelles.
@@ -45,7 +45,7 @@ Ce projet implémente une architecture **Event-Driven** (orientée événements)
 | **Database** | **PostgreSQL** | Robustesse des transactions (ACID). |
 | **Stockage** | **MinIO** | Stockage sécurisé et résilient des fichiers audio. |
 | **AI Backend** | **Python / FastAPI** | Écosystème ML natif. |
-| **LLM** | **Gemini 2.5 Flash** | Rapidité et coût faible pour le "Structured Output". |
+| **LLM** | **Gemini 3.5 Flash** | Rapidité et coût faible pour le "Structured Output". |
 
 ## 🛠️ Installation & Démarrage
 

@@ -18,6 +18,24 @@ exports.processVoice = async (req, res) => {
       `[Request] User ${req.user.userId} uploaded ${req.file.originalname}`,
     );
 
+    // 1.5. Vérification du consentement RGPD
+    const consent = await prisma.userConsent.findUnique({
+      where: { userId: req.user.userId },
+      select: { status: true },
+    });
+
+    if (!consent || consent.status !== "GRANTED") {
+      // Supprimer le fichier temporaire
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+
+      return res.status(403).json({
+        error: "Consent required",
+        message: "You must grant consent to use this feature",
+      });
+    }
+
     // 2. Facturation (On garde ça synchrone pour refuser tout de suite si pas de sous)
     const billingResult = await billingService.chargeUser(
       req.user.userId,

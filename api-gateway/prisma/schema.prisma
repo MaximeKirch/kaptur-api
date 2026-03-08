@@ -23,6 +23,12 @@ enum JobStatus {
   FAILED
 }
 
+enum ConsentStatus {
+  PENDING
+  GRANTED
+  DENIED
+}
+
 // 1. Modèle USER
 model User {
   // On change Int @default(autoincrement()) en String @default(uuid())
@@ -35,6 +41,7 @@ model User {
   jobs               Job[]
   creditTransactions CreditTransaction[]
   refreshTokens      RefreshToken[]
+  consent            UserConsent?
 
   // Notifications
   pushToken String?
@@ -84,4 +91,19 @@ model RefreshToken {
   expiresAt DateTime
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// 5. Modèle UserConsent (Consentement RGPD)
+model UserConsent {
+  id String @id @default(uuid())
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  status    ConsentStatus @default(PENDING)
+  timestamp DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId])
 }

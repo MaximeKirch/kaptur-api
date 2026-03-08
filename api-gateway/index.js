@@ -9,6 +9,7 @@ const authMiddleware = require("./middleware/auth");
 const jobController = require("./controllers/jobController");
 const paymentController = require("./controllers/paymentController");
 const webhookController = require("./controllers/webhookController");
+const consentController = require("./controllers/consentController");
 
 // Configuration
 const app = express();
@@ -45,6 +46,10 @@ app.post(
 
 // Save Push Token
 app.post("/users/push-token", authMiddleware, authController.savePushToken);
+
+// Consent Routes
+app.get("/user/data-consent", authMiddleware, consentController.getConsent);
+app.post("/user/data-consent", authMiddleware, consentController.saveConsent);
 
 // Payment Routes
 app.post("/payments/add-credits", authMiddleware, paymentController.addCredits);
