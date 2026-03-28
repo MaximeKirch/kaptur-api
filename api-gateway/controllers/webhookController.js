@@ -29,17 +29,43 @@ exports.handleRevenueCatWebhook = async (req, res) => {
 
     // 3. Déterminer le montant
     let creditsToAdd = 0;
-    if (productId.includes("05_credits" || "5_credits")) creditsToAdd = 5;
+    if (productId.includes("5_credits")) creditsToAdd = 5;
     else if (productId.includes("10_credits")) creditsToAdd = 10;
     else if (productId.includes("20_credits")) creditsToAdd = 20;
     else if (productId.includes("50_credits")) creditsToAdd = 50;
 
     if (creditsToAdd > 0) {
-      // 4. Mise à jour DB
+      // 4. Vérifier que l'utilisateur existe
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+      });
+
+      if (!user) {
+        console.error(
+          `❌ ERREUR: Utilisateur ${userId} non trouvé dans la DB pour le produit ${productId}`,
+        );
+        console.error(
+          `   Transaction ID: ${event.transaction_id} - ${creditsToAdd} crédits perdus`,
+        );
+        // On renvoie 200 pour éviter que RevenueCat réessaie indéfiniment
+        return res.status(200).send("User not found in database");
+      }
+
+      // 5. Mise à jour DB avec transaction
       await prisma.user.update({
         where: { id: userId },
         data: { credits: { increment: creditsToAdd } },
       });
+
+      // 6. Créer une trace de la transaction
+      await prisma.creditTransaction.create({
+        data: {
+          userId: userId,
+          amount: creditsToAdd,
+          description: `Achat RevenueCat - ${productId} pour user ${userId} (${event.transaction_id})`,
+        },
+      });
+
       console.log(`✅ ${creditsToAdd} crédits ajoutés au user ${userId}`);
     }
 
