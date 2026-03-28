@@ -29,7 +29,7 @@ exports.handleRevenueCatWebhook = async (req, res) => {
 
     // 3. Déterminer le montant
     let creditsToAdd = 0;
-    if (productId.includes("05_credits")) creditsToAdd = 5;
+    if (productId.includes("05_credits" || "5_credits")) creditsToAdd = 5;
     else if (productId.includes("10_credits")) creditsToAdd = 10;
     else if (productId.includes("20_credits")) creditsToAdd = 20;
     else if (productId.includes("50_credits")) creditsToAdd = 50;

@@ -27,11 +27,12 @@ async def lifespan(app: FastAPI):
     print("🚀 Démarrage AI Engine...")
     try:
         print(
-            "📥 Chargement du modèle Whisper (Small)... cela peut prendre du temps..."
+            "📥 Chargement du modèle Whisper (Medium)... cela peut prendre du temps..."
         )
         # On charge le modèle ici. S'il plante, on verra l'erreur dans les logs.
-        whisper_model = WhisperModel("small", device="cpu", compute_type="int8")
-        print("✅ Modèle Whisper chargé avec succès !")
+        # Medium offre un excellent compromis qualité/performance pour les accents
+        whisper_model = WhisperModel("medium", device="cpu", compute_type="int8")
+        print("✅ Modèle Whisper Medium chargé avec succès !")
     except Exception as e:
         print(f"❌ CRITICAL ERROR chargement Whisper: {e}")
 
@@ -107,21 +108,54 @@ async def process_audio(file: UploadFile = File(...)):
         model = genai.GenerativeModel(model_name)
 
         prompt = f"""
-        CONTEXT TEMPOREL : nous sommes le {current_date}
-        Tu es un architecte senior expert en BTP.
-        Ton rôle est double :
-        1. Extraire les données structurées du chantier.
-        2. Rédiger un script de compte rendu professionnel prêt à l'envoi.
+CONTEXTE TEMPOREL : Nous sommes le {current_date}
 
-        Voici la transcription brute : "{raw_text}"
+Tu es un architecte senior expert en BTP. Ta mission est double :
+1. Extraire les données structurées du chantier à partir de la transcription
+2. Rédiger un compte rendu professionnel au format Markdown, prêt à être envoyé par email
 
-        Instructions pour le champ 'formatted_report' :
-        - Rédige un compte rendu textuel complet au format Markdown.
-        - Utilise un ton très professionnel, direct et factuel.
-        - Utilise du **gras** pour les points critiques.
-        - Fais des listes à puces pour les actions par lot.
-        - Signe simplement par "Cordialement" ou "Belle journée".
-        """
+TRANSCRIPTION AUDIO :
+"{raw_text}"
+
+=== INSTRUCTIONS POUR LE CHAMP 'formatted_report' ===
+
+STRUCTURE OBLIGATOIRE :
+# Compte rendu de visite de chantier - [Nom du projet]
+
+**Date de visite :** {current_date}
+
+**Objet :** Points de suivi et actions correctives
+
+[Formule d'introduction professionnelle courte]
+
+## Constats par lot :
+
+### Lot [Nom du métier]
+*   [Constat factuel]
+*   **Point critique :** [Si applicable, en gras]
+    *   **Action requise :**
+        *   [Action détaillée avec échéance si urgente]
+
+[Répéter pour chaque lot concerné]
+
+## Points Généraux & Sécurité :
+
+*   [Points transversaux ou critiques de sécurité en gras si nécessaire]
+    *   **Action requise :**
+        *   [Action avec échéance précise]
+
+[Formule de politesse finale]
+
+RÈGLES DE RÉDACTION :
+- Ton professionnel, direct, factuel - pas de superflu
+- **Gras** uniquement pour : points critiques, non-conformités, urgences sécurité
+- Dates d'échéance explicites pour toutes les actions urgentes (format : JJ mois AAAA)
+- Listes à puces pour aérer et structurer
+- Pas de jargon inutile, vocabulaire BTP précis
+- Formule finale simple : "Cordialement," ou "Belle journée,"
+
+IMPORTANT : Le markdown doit être proprement formaté avec de vrais sauts de ligne.
+"""
 
         result = model.generate_content(
             prompt,
@@ -138,6 +172,17 @@ async def process_audio(file: UploadFile = File(...)):
 
         # Parsing JSON
         structured_data = json.loads(result.text)
+
+        # Post-traitement du formatted_report pour corriger les newlines
+        # Gemini génère parfois des \n littéraux au lieu de vrais sauts de ligne
+        if "formatted_report" in structured_data:
+            formatted = structured_data["formatted_report"]
+            # IMPORTANT : On ne peut pas utiliser unicode_escape car cela casse les accents français
+            # On fait un remplacement manuel des séquences d'échappement courantes
+            # Note: On cherche les séquences littérales \n (deux caractères) et on les remplace par un vrai newline
+            formatted = formatted.replace('\\n', '\n').replace('\\t', '\t').replace('\\r', '\r')
+            structured_data["formatted_report"] = formatted
+            print(f"✅ formatted_report nettoyé ({len(formatted)} chars)")
 
         return {
             "raw_transcription": raw_text,

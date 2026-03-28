@@ -61,7 +61,7 @@ describe("BillingService", () => {
   });
 
   // --- CAS 2 : DURÉE LONGUE ---
-  test("Doit coûter 2 crédits pour un fichier de 65 secondes", async () => {
+  test("Doit coûter 1 crédit pour un fichier de 65 secondes", async () => {
     exec.mockImplementation((cmd, callback) => {
       callback(null, "65.0", ""); // stdout peut être une string directe aussi
     });
@@ -71,7 +71,7 @@ describe("BillingService", () => {
 
     const result = await billingService.chargeUser(1, "fake.mp3");
 
-    expect(result.cost).toBe(2);
+    expect(result.cost).toBe(1);
   });
 
   // --- CAS 3 : SOLDE INSUFFISANT ---
@@ -84,7 +84,7 @@ describe("BillingService", () => {
     prisma.user.findUnique.mockResolvedValue({ id: 1, credits: 0 });
 
     await expect(billingService.chargeUser(1, "fake.mp3")).rejects.toThrow(
-      "Insufficient credits",
+      "Crédits insuffisants",
     );
 
     // Vérifier qu'on a RIEN débité

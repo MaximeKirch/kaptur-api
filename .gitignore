@@ -12,6 +12,7 @@ __pycache__/
 # --- SECURITY  ---
 .env
 .env.local
+.env.*
 *.pem
 *.key
 

@@ -122,7 +122,9 @@ const worker = new Worker(
   },
   {
     connection,
-    concurrency: 10,
+    // Réduit à 2 pour le modèle Whisper Medium (~2-3GB RAM par instance)
+    // Évite de saturer les 8GB de RAM du serveur
+    concurrency: 2,
     limiter: {
       max: 500,
       duration: 60 * 1000,
