@@ -120,41 +120,48 @@ TRANSCRIPTION AUDIO :
 === INSTRUCTIONS POUR LE CHAMP 'formatted_report' ===
 
 STRUCTURE OBLIGATOIRE :
-# Compte rendu de visite de chantier - [Nom du projet]
+<h1>Compte rendu de visite de chantier - [Nom du projet]</h1>
 
-**Date de visite :** {current_date}
+<p><strong>Date de visite :</strong> {current_date}</p>
+<p><strong>Objet :</strong> Points de suivi et actions correctives</p>
 
-**Objet :** Points de suivi et actions correctives
+<p>[Formule d'introduction professionnelle courte]</p>
 
-[Formule d'introduction professionnelle courte]
+<h2>Constats par lot :</h2>
 
-## Constats par lot :
+<h3>Lot [Nom du métier]</h3>
+<ul>
+  <li>[Constat factuel]</li>
+  <li><strong>Point critique :</strong> [Si applicable]
+    <ul>
+      <li><strong>Action requise :</strong>
+        <ul><li>[Action détaillée avec échéance si urgente]</li></ul>
+      </li>
+    </ul>
+  </li>
+</ul>
 
-### Lot [Nom du métier]
-*   [Constat factuel]
-*   **Point critique :** [Si applicable, en gras]
-    *   **Action requise :**
-        *   [Action détaillée avec échéance si urgente]
+<h2>Points Généraux & Sécurité :</h2>
+<ul>
+  <li>[Points transversaux]
+    <ul>
+      <li><strong>Action requise :</strong>
+        <ul><li>[Action avec échéance précise]</li></ul>
+      </li>
+    </ul>
+  </li>
+</ul>
 
-[Répéter pour chaque lot concerné]
-
-## Points Généraux & Sécurité :
-
-*   [Points transversaux ou critiques de sécurité en gras si nécessaire]
-    *   **Action requise :**
-        *   [Action avec échéance précise]
-
-[Formule de politesse finale]
+<p>[Formule de politesse finale]</p>
 
 RÈGLES DE RÉDACTION :
-- Ton professionnel, direct, factuel - pas de superflu
-- **Gras** uniquement pour : points critiques, non-conformités, urgences sécurité
+- Ton professionnel, direct, factuel
+- <strong> uniquement pour : points critiques, non-conformités, urgences sécurité
 - Dates d'échéance explicites pour toutes les actions urgentes (format : JJ mois AAAA)
-- Listes à puces pour aérer et structurer
 - Pas de jargon inutile, vocabulaire BTP précis
 - Formule finale simple : "Cordialement," ou "Belle journée,"
 
-IMPORTANT : Le markdown doit être proprement formaté avec de vrais sauts de ligne.
+IMPORTANT : Génère du HTML valide sans balise <html>, <head> ou <body> — uniquement le contenu.
 """
 
         result = model.generate_content(
@@ -177,10 +184,10 @@ IMPORTANT : Le markdown doit être proprement formaté avec de vrais sauts de li
         # Gemini génère parfois des \n littéraux au lieu de vrais sauts de ligne
         if "formatted_report" in structured_data:
             formatted = structured_data["formatted_report"]
-            # IMPORTANT : On ne peut pas utiliser unicode_escape car cela casse les accents français
-            # On fait un remplacement manuel des séquences d'échappement courantes
-            # Note: On cherche les séquences littérales \n (deux caractères) et on les remplace par un vrai newline
-            formatted = formatted.replace('\\n', '\n').replace('\\t', '\t').replace('\\r', '\r')
+            # Nettoie les éventuelles séquences d'échappement résiduelles
+            formatted = (
+                formatted.replace("\\n", "").replace("\\t", "").replace("\\r", "")
+            )
             structured_data["formatted_report"] = formatted
             print(f"✅ formatted_report nettoyé ({len(formatted)} chars)")
 
